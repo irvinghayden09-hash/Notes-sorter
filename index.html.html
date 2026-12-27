@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f6f7fb" />
+  <title>Notes Sorter</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182033;
+      --muted: #687187;
+      --line: #e3e7ef;
+      --surface: #ffffff;
+      --canvas: #f6f7fb;
+      --accent: #6558e8;
+      --accent-dark: #5145cf;
+      --soft: #f0efff;
+      --danger: #b42318;
+      --success: #16794b;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    .shell { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 42px 0 64px; }
+    header { margin-bottom: 28px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      color: var(--accent); font-size: 12px; font-weight: 800;
+      letter-spacing: .1em; text-transform: uppercase; margin-bottom: 12px;
+    }
+    .spark { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px #e6e3ff; }
+    h1 { font-size: clamp(32px, 6vw, 48px); letter-spacing: -.045em; line-height: 1.05; margin: 0 0 12px; }
+    .intro { color: var(--muted); font-size: 16px; line-height: 1.6; max-width: 620px; margin: 0; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+      padding: clamp(18px, 4vw, 30px); box-shadow: 0 12px 35px rgba(31, 41, 71, .045);
+    }
+    .field + .field { margin-top: 24px; }
+    label { display: block; font-weight: 750; font-size: 14px; margin-bottom: 9px; }
+    .hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 7px 0 0; }
+    input, textarea {
+      width: 100%; border: 1px solid #d9deea; border-radius: 12px;
+      background: #fff; color: var(--ink); font: inherit; font-size: 15px;
+      outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    input { height: 48px; padding: 0 14px; }
+    textarea { min-height: 260px; padding: 15px; line-height: 1.6; resize: vertical; }
+    input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(101, 88, 232, .13); }
+    input::placeholder, textarea::placeholder { color: #a0a7b6; }
+    .actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 22px; }
+    button {
+      border: 0; border-radius: 12px; min-height: 49px; padding: 0 22px;
+      background: var(--accent); color: white; font: inherit; font-weight: 750;
+      cursor: pointer; box-shadow: 0 7px 16px rgba(101, 88, 232, .2);
+      transition: background .15s, transform .15s, opacity .15s;
+    }
+    button:hover:not(:disabled) { background: var(--accent-dark); transform: translateY(-1px); }
+    button:disabled { cursor: wait; opacity: .65; }
+    .status { color: var(--muted); font-size: 13px; min-height: 20px; }
+    .status.error { color: var(--danger); }
+    .status.success { color: var(--success); }
+    .privacy { margin: 14px 2px 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .results { margin-top: 24px; display: none; }
+    .results.visible { display: block; }
+    .results-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 2px 14px; }
+    h2 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
+    .result-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+      padding: 21px; margin-top: 12px;
+    }
+    .result-card h3 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; gap: 9px; }
+    .result-card p { margin: 0; color: #424b60; line-height: 1.7; white-space: pre-wrap; }
+    .result-card ul { margin: 0; padding-left: 21px; color: #424b60; line-height: 1.75; }
+    .result-card li + li { margin-top: 5px; }
+    .quiz-list { margin: 0; padding-left: 22px; color: #424b60; line-height: 1.7; }
+    .quiz-list li + li { margin-top: 9px; }
+    .mini { background: var(--soft); color: var(--accent); border-radius: 8px; width: 26px; height: 26px; display: inline-grid; place-items: center; font-size: 13px; }
+    .footer { text-align: center; color: #9299a8; font-size: 12px; margin-top: 24px; }
+    @media (max-width: 560px) {
+      .shell { width: min(100% - 22px, 920px); padding-top: 28px; }
+      .panel { border-radius: 16px; }
+      textarea { min-height: 220px; }
+      button { width: 100%; }
+      .actions { gap: 10px; }
+      .status { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="eyebrow"><span class="spark"></span> Study smarter</div>
+      <h1>Notes Sorter</h1>
+      <p class="intro">Turn scattered class notes into a clear summary, useful key points, and a quick mini-quiz.</p>
+    </header>
+
+    <section class="panel" aria-label="Sort your notes">
+      <div class="field">
+        <label for="apiKey">Gemini API key</label>
+        <input id="apiKey" type="password" placeholder="Paste your Gemini API key" autocomplete="off" spellcheck="false" />
+        <p class="hint">Your key is used for this request only and is not saved by this page.</p>
+      </div>
+
+      <div class="field">
+        <label for="notes">Your class notes</label>
+        <textarea id="notes" placeholder="Paste your messy notes here...
+
+Example:
+photosynthesis plants use sunlight chlorophyll in leaves
+CO2 + water -> glucose + oxygen
+light energy converted chemical energy
+happens chloroplasts"></textarea>
+        <p class="hint">Include as much detail as you like. Gemini will organize what you provide without intentionally adding unrelated material.</p>
+      </div>
+
+      <div class="actions">
+        <button id="sortButton" type="button">Sort My Notes</button>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
+      </div>
+      <p class="privacy">Privacy note: the API key and notes are sent directly from your browser to Google’s Gemini API. Anyone who can inspect this page or your browser session may be able to access a key you enter. For a public or shared app, use a server-side proxy instead of exposing an API key in the browser.</p>
+    </section>
+
+    <section id="results" class="results" aria-live="polite">
+      <div class="results-head"><h2>Your organized notes</h2></div>
+      <article class="result-card">
+        <h3><span class="mini">01</span> Clear summary</h3>
+        <p id="summary"></p>
+      </article>
+      <article class="result-card">
+        <h3><span class="mini">02</span> Key points</h3>
+        <ul id="keyPoints"></ul>
+      </article>
+      <article class="result-card">
+        <h3><span class="mini">03</span> Quick quiz</h3>
+        <ol id="quiz" class="quiz-list"></ol>
+      </article>
+    </section>
+    <div class="footer">Made for clearer notes and better revision.</div>
+  </main>
+
+  <script>
+    const apiKeyInput = document.getElementById("apiKey");
+    const notesInput = document.getElementById("notes");
+    const sortButton = document.getElementById("sortButton");
+    const statusEl = document.getElementById("status");
+    const resultsEl = document.getElementById("results");
+
+    function setStatus(message, type = "") {
+      statusEl.textContent = message;
+      statusEl.className = `status ${type}`.trim();
+    }
+
+    function cleanJsonText(text) {
+      return text.trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/, "");
+    }
+
+    function renderList(target, items) {
+      target.replaceChildren();
+      items.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        target.appendChild(li);
+      });
+    }
+
+    sortButton.addEventListener("click", async () => {
+      const apiKey = apiKeyInput.value.trim();
+      const notes = notesInput.value.trim();
+
+      if (!apiKey) {
+        setStatus("Please paste your Gemini API key first.", "error");
+        apiKeyInput.focus();
+        return;
+      }
+      if (!notes) {
+        setStatus("Please paste your class notes first.", "error");
+        notesInput.focus();
+        return;
+      }
+
+      sortButton.disabled = true;
+      sortButton.textContent = "Sorting your notes…";
+      resultsEl.classList.remove("visible");
+      setStatus("Connecting to Gemini…");
+
+      const prompt = `You are a careful study assistant. Organize the class notes below.
+Return ONLY valid JSON with this exact structure:
+{
+  "summary": "A clear, concise paragraph summarizing the notes.",
+  "keyPoints": ["A useful key point", "Another useful key point"],
+  "quizQuestions": ["Short question 1?", "Short question 2?", "Short question 3?"]
+}
+Requirements:
+- Preserve the meaning and important details of the supplied notes.
+- Correct obvious spelling and formatting errors.
+- Do not invent facts or fill gaps with unsupported claims. If something is unclear, say so in the summary or a key point.
+- Include 3 short quiz questions based on the notes.
+- Use plain text, not Markdown.
+
+CLASS NOTES:
+${notes}`;
+
+      try {
+        const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+        const response = await fetch(`${endpoint}?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.3
+            }
+          })
+        });
+
+        const payload = await response.json();
+        if (!response.ok) {
+          const message = payload?.error?.message || `Gemini API request failed (${response.status}).`;
+          throw new Error(message);
+        }
+
+        const generatedText = payload?.candidates?.[0]?.content?.parts
+          ?.map(part => part.text || "")
+          .join("");
+        if (!generatedText) throw new Error("Gemini returned an empty response. Please try again.");
+
+        let organized;
+        try {
+          organized = JSON.parse(cleanJsonText(generatedText));
+        } catch {
+          throw new Error("Gemini returned an unexpected format. Please try again.");
+        }
+
+        if (typeof organized.summary !== "string" ||
+            !Array.isArray(organized.keyPoints) ||
+            !Array.isArray(organized.quizQuestions)) {
+          throw new Error("The response was missing one or more required sections. Please try again.");
+        }
+
+        document.getElementById("summary").textContent = organized.summary;
+        renderList(document.getElementById("keyPoints"), organized.keyPoints);
+        renderList(document.getElementById("quiz"), organized.quizQuestions.slice(0, 3));
+        resultsEl.classList.add("visible");
+        setStatus("Your notes are organized. Happy studying!", "success");
+        resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (error) {
+        setStatus(error.message || "Something went wrong. Please try again.", "error");
+      } finally {
+        sortButton.disabled = false;
+        sortButton.textContent = "Sort My Notes";
+      }
+    });
+  </script>
+</body>
+</html>
